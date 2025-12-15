@@ -1,0 +1,40 @@
+package_update: true
+packages:
+  - docker.io
+  - docker-compose
+
+runcmd:
+  - systemctl start docker
+  - systemctl enable docker
+  - sleep 10
+  - mkdir -p /mnt/gitea-data
+  - VOL_PATH=$(find /mnt -maxdepth 1 -name "HC_Volume_*" | head -n 1)
+  - ln -s $VOL_PATH /mnt/gitea-data-link
+  
+  - mkdir -p /opt/gitea
+  - |
+    cat <<EOF > /opt/gitea/docker-compose.yml
+    version: "3"
+    services:
+      server:
+        image: gitea/gitea:latest
+        container_name: gitea
+        environment:
+          - USER_UID=1000
+          - USER_GID=1000
+          - GITEA__database__DB_TYPE=postgres
+          - GITEA__database__HOST=${db_ip}:5432
+          - GITEA__database__NAME=${db_name}
+          - GITEA__database__USER=${db_user}
+          - GITEA__database__PASSWD=${db_password}
+        restart: always
+        volumes:
+          # WAŻNE: Dane trzymamy na dodatkowym dysku
+          - /mnt/gitea-data-link/gitea:/data
+          - /etc/timezone:/etc/timezone:ro
+          - /etc/localtime:/etc/localtime:ro
+        ports:
+          - "3000:3000"
+          - "222:22"
+    EOF
+  - cd /opt/gitea && docker-compose up -d

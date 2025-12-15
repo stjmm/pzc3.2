@@ -1,0 +1,26 @@
+package_update: true
+packages:
+  - docker.io
+  - docker-compose
+
+runcmd:
+  - systemctl start docker
+  - systemctl enable docker
+  - mkdir -p /opt/gitea-db
+  - |
+    cat <<EOF > /opt/gitea-db/docker-compose.yml
+    version: "3"
+    services:
+      db:
+        image: postgres:14
+        restart: always
+        environment:
+          POSTGRES_USER: ${db_user}
+          POSTGRES_PASSWORD: ${db_password}
+          POSTGRES_DB: ${db_name}
+        ports:
+          - "5432:5432"
+        volumes:
+          - ./postgres-data:/var/lib/postgresql/data
+    EOF
+  - cd /opt/gitea-db && docker-compose up -d
